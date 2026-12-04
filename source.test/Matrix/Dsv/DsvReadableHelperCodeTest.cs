@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Otchitta.Library.Matrix.Dsv;
 
 /// <summary>
@@ -5,6 +7,14 @@ namespace Otchitta.Library.Matrix.Dsv;
 /// </summary>
 [TestFixture]
 public class DsvReadableHelperCodeTest {
+
+	private static System.IO.FileInfo CreateFile(string source) {
+		var phase1 = Environment.CurrentDirectory;
+		var phase2 = Path.Combine(phase1, "..", "..", "..", "Matrix", "Dsv", source);
+		var phase3 = Path.GetFullPath(phase2);
+		return new (phase3);
+	}
+
 	#region 内部メソッド定義：ImportTest
 	/// <summary>
 	/// 取込情報を取得します。
@@ -44,4 +54,14 @@ public class DsvReadableHelperCodeTest {
 		AssertData(result[2], "Value21", "Value22", "Value23", "Value24");
 	}
 	#endregion 検証メソッド定義：TestCase01
+
+	[Test]
+	public void TestDecodeData01() {
+		var source = CreateFile("DsvReadableHelperCode0001.csv");
+		var result = DsvReadableHelperCode.DecodeFile(source, new UTF8Encoding(false), '"', ',', "\r\n");
+		Assert.That(result, Has.Count.EqualTo(3));
+		AssertData(result[0], "Column1", "Column2", "Column3", "Column4", "Column5");
+		AssertData(result[1], "Value11", "Value12", "Value13", "Value14", "Value15");
+		AssertData(result[2], "Value21", "Value22", "Value23", "Value24");
+	}
 }

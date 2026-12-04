@@ -28,6 +28,43 @@ internal static class DsvReadableHelperCode {
 		}
 		return true;
 	}
+	/// <summary>
+	/// 読込処理を実行します。
+	/// </summary>
+	/// <param name="source">読込処理</param>
+	/// <param name="result">読込結果</param>
+	/// <returns>読込途中である場合、<c>True</c>を返却</returns>
+	private static bool InvokeData(Func<int> source, out char result) {
+		var choose = source();
+		if (choose < 0) {
+			// 読込終端である場合
+			result = default;
+			return false;
+		} else {
+			// 読込途中である場合
+			result = (char)choose;
+			return true;
+		}
+	}
+	/// <summary>
+	/// 要素情報を判定します。
+	/// </summary>
+	/// <param name="source">読込情報</param>
+	/// <param name="search">改行文字</param>
+	/// <returns>分割情報となった場合、<c>True</c>を返却</returns>
+	private static bool AcceptData(StringBuilder source, string search) {
+		if (source.Length < search.Length) {
+			return false;
+		} else {
+			for (var index = 0; index < search.Length; index ++) {
+				var offset = source.Length - search.Length + index;
+				if (source[offset] != search[index]) {
+					return false;
+				}
+			}
+			return true;
+		}
+	}
 	#endregion 内部メソッド定義：UpdateData/AcceptData
 
 	#region 内部メソッド定義：DecodeText/DecodeItem/DecodeLine
@@ -104,7 +141,7 @@ internal static class DsvReadableHelperCode {
 	}
 	#endregion 内部メソッド定義：DecodeText/DecodeItem/DecodeLine
 
-	#region 公開メソッド定義：DecodeData
+	#region 公開メソッド定義：DecodeData/DecodeFile
 	/// <summary>
 	/// 要素一覧へ復号します。
 	/// </summary>
@@ -139,5 +176,130 @@ internal static class DsvReadableHelperCode {
 		}
 		return new ([.. result]);
 	}
-	#endregion 公開メソッド定義：DecodeData
+	// /// <summary>
+	// /// 表題一覧へ復号します。
+	// /// </summary>
+	// /// <param name="source">読込処理</param>
+	// /// <param name="escape">回避文字</param>
+	// /// <param name="marker">分割文字</param>
+	// /// <param name="anchor">改行文字</param>
+	// /// <returns>表題一覧</returns>
+	// public static DsvReadableColumnList DecodeHead(Func<int> source, char escape, char marker, string anchor) {
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	// 	var ignore = false;
+	// 	var buffer = new StringBuilder();
+	// 	var result = new List<string>();
+	// 	while (true) {
+	// 		if (InvokeData(source, out var choose) == false) {
+	// 			// 読込終端である場合：処理終了
+	// 			break;
+	// 		} else {
+	// 			buffer.Append(choose);
+	// 			if (choose == escape) {
+	// 				// 回避文字である場合：状態反転
+	// 				ignore = !ignore;
+	// 			} else if (ignore) {
+	// 				// 回避状態である場合：処理なし
+	// 			} else if (AcceptData(buffer, anchor)) {
+	// 				// 要素区切である場合：要素追加
+	// 				buffer.Length -= anchor.Length;
+	// 				result.Add(DecodeLine(buffer.ToString(), escape, marker));
+	// 				buffer.Clear();
+	// 			}
+	// 		}
+	// 	}
+	// 	if (0 < buffer.Length) {
+	// 		result.Add(DecodeLine(buffer.ToString(), escape, marker));
+	// 	}
+	// 	return new ([.. result]);
+	// }
+	/// <summary>
+	/// 要素一覧へ復号します。
+	/// </summary>
+	/// <param name="source">読込処理</param>
+	/// <param name="escape">回避文字</param>
+	/// <param name="marker">分割文字</param>
+	/// <param name="anchor">改行文字</param>
+	/// <returns>要素一覧</returns>
+	public static DsvReadableRecordList DecodeData(Func<int> source, char escape, char marker, string anchor) {
+		var ignore = false;
+		var buffer = new StringBuilder();
+		var result = new List<DsvReadableRecordData>();
+		while (true) {
+			if (InvokeData(source, out var choose) == false) {
+				// 読込終端である場合：処理終了
+				break;
+			} else {
+				buffer.Append(choose);
+				if (choose == escape) {
+					// 回避文字である場合：状態反転
+					ignore = !ignore;
+				} else if (ignore) {
+					// 回避状態である場合：処理なし
+				} else if (AcceptData(buffer, anchor)) {
+					// 要素区切である場合：要素追加
+					buffer.Length -= anchor.Length;
+					result.Add(DecodeLine(buffer.ToString(), escape, marker));
+					buffer.Clear();
+				}
+			}
+		}
+		if (0 < buffer.Length) {
+			result.Add(DecodeLine(buffer.ToString(), escape, marker));
+		}
+		return new ([.. result]);
+	}
+	/// <summary>
+	/// 要素一覧へ復号します。
+	/// </summary>
+	/// <param name="source">読込処理</param>
+	/// <param name="escape">回避文字</param>
+	/// <param name="marker">分割文字</param>
+	/// <param name="anchor">改行文字</param>
+	/// <returns>要素一覧</returns>
+	public static DsvReadableRecordList DecodeData(System.IO.TextReader source, char escape, char marker, string anchor) {
+		return DecodeData(source.Read, escape, marker, anchor);
+	}
+	/// <summary>
+	/// 要素一覧へ復号します。
+	/// </summary>
+	/// <param name="source">読込処理</param>
+	/// <param name="encode">変換処理</param>
+	/// <param name="escape">回避文字</param>
+	/// <param name="marker">分割文字</param>
+	/// <param name="anchor">改行文字</param>
+	/// <returns>要素一覧</returns>
+	public static DsvReadableRecordList DecodeData(System.IO.Stream source, Encoding encode, char escape, char marker, string anchor) {
+		using var reader = new System.IO.StreamReader(source, encode);
+		return DecodeData(reader, escape, marker, anchor);
+	}
+	/// <summary>
+	/// 要素一覧へ復号します。
+	/// </summary>
+	/// <param name="source">読込位置</param>
+	/// <param name="encode">変換処理</param>
+	/// <param name="escape">回避文字</param>
+	/// <param name="marker">分割文字</param>
+	/// <param name="anchor">改行文字</param>
+	/// <returns>要素一覧</returns>
+	public static DsvReadableRecordList DecodeFile(System.IO.FileInfo source, Encoding encode, char escape, char marker, string anchor) {
+		using var stream = source.Open(System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.Read);
+		return DecodeData(stream, encode, escape, marker, anchor);
+	}
+	#endregion 公開メソッド定義：DecodeData/DecodeFile
 }
